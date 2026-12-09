@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { decodeEntities, fetchOgp, parseOgp, resolveHttpUrl } from './ogp';
 import { normalizeHomepage, parseGitHubRepoUrl } from './github';
 import { loadWork } from './works';
-import { cleanCaption, fetchPixelfedPortfolio, parsePortfolioUrl, statusesToPhotos } from './pixelfed';
-import { loadGallery } from './gallery';
+import { pixelfedEmbed } from './pixelfed';
 import { countByQuarter, fetchPosts, parseFeed, type Post } from './blog';
 import { displayUrl, formatDate, niceTicks, quarterOf } from './format';
 
@@ -205,110 +204,28 @@ describe('format', () => {
   });
 });
 
-// pixelfed.tokyo の /api/portfolio/{id}/feed の返り値を簡略化したもの
-const portfolioFeed = [
-  {
-    url: 'https://pixelfed.tokyo/p/user/1',
-    created_at: '2026-05-24T08:38:55.000Z',
-    content_text: '大阪 日の丸展望台から見た大阪北の景色 #osaka',
-    sensitive: false,
-    pf_type: 'photo',
-    media_attachments: [{ type: 'image', url: 'https://cdn.example/1.jpg', description: null, is_nsfw: 0 }],
-  },
-  {
-    url: 'https://pixelfed.tokyo/p/user/2',
-    created_at: '2026-01-10T14:50:09.000Z',
-    content_text: '#箱根\n\nガラスでできた果物\n二行目',
-    pf_type: 'photo:album',
-    media_attachments: [
-      { type: 'image', url: '/storage/2a.jpg', description: '代替テキスト' },
-      { type: 'image', url: '/storage/2b.jpg' },
-    ],
-  },
-  { url: 'x', pf_type: 'photo', sensitive: true, media_attachments: [{ type: 'image', url: 'https://cdn.example/3.jpg' }] },
-  { url: 'x', pf_type: 'photo', media_attachments: [{ type: 'image', url: 'https://cdn.example/4.jpg', is_nsfw: 1 }] },
-  { url: 'x', pf_type: 'video', media_attachments: [{ type: 'video', url: 'https://cdn.example/5.mp4' }] },
-];
+describe('pixelfedEmbed', () => {
+  const expected = {
+    profileUrl: 'https://pixelfed.tokyo/Laplusdestiny',
+    embedUrl: 'https://pixelfed.tokyo/Laplusdestiny/embed',
+    origin: 'https://pixelfed.tokyo',
+    host: 'pixelfed.tokyo',
+    username: 'Laplusdestiny',
+  };
 
-describe('pixelfed', () => {
-  it('ポートフォリオの URL からインスタンスとユーザー名を取り出す', () => {
-    expect(parsePortfolioUrl('https://pixelfed.tokyo/i/portfolio/Laplusdestiny')).toEqual({
-      origin: 'https://pixelfed.tokyo',
-      username: 'Laplusdestiny',
-    });
-    expect(parsePortfolioUrl('https://pixelfed.tokyo/Laplusdestiny')).toBeUndefined();
-    expect(parsePortfolioUrl('not a url')).toBeUndefined();
+  it('プロフィールの URL から埋め込みの URL を作る', () => {
+    expect(pixelfedEmbed('https://pixelfed.tokyo/Laplusdestiny')).toEqual(expected);
+    expect(pixelfedEmbed('https://pixelfed.tokyo/Laplusdestiny/')).toEqual(expected);
   });
 
-  it('説明文はハッシュタグを除いた最初の行', () => {
-    expect(cleanCaption('大阪の景色 #osaka #japan')).toBe('大阪の景色');
-    expect(cleanCaption('#tag\n\n本文\n二行目')).toBe('本文');
-    expect(cleanCaption('#onlytag')).toBeUndefined();
-    expect(cleanCaption(null)).toBeUndefined();
+  it('ポートフォリオや @ 付きの URL も受け付ける', () => {
+    expect(pixelfedEmbed('https://pixelfed.tokyo/i/portfolio/Laplusdestiny')).toEqual(expected);
+    expect(pixelfedEmbed('https://pixelfed.tokyo/@Laplusdestiny')).toEqual(expected);
   });
 
-  it('投稿ごとに最初の画像を使い、センシティブな投稿と動画は除く', () => {
-    const photos = statusesToPhotos(portfolioFeed, 'https://pixelfed.tokyo');
-    expect(photos).toEqual([
-      {
-        src: 'https://cdn.example/1.jpg',
-        alt: '大阪 日の丸展望台から見た大阪北の景色',
-        caption: '大阪 日の丸展望台から見た大阪北の景色',
-        link: 'https://pixelfed.tokyo/p/user/1',
-        date: new Date('2026-05-24T08:38:55.000Z'),
-      },
-      {
-        src: 'https://pixelfed.tokyo/storage/2a.jpg',
-        alt: '代替テキスト',
-        caption: 'ガラスでできた果物',
-        link: 'https://pixelfed.tokyo/p/user/2',
-        date: new Date('2026-01-10T14:50:09.000Z'),
-      },
-    ]);
-    expect(statusesToPhotos({ error: 'x' }, 'https://pixelfed.tokyo')).toEqual([]);
-  });
-
-  it('ユーザー名から ID を調べてポートフォリオを取得する', async () => {
-    const fetcher = vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url === 'https://pixelfed.tokyo/api/v1/accounts/lookup?acct=Laplusdestiny') return Response.json({ id: '42' });
-      if (url === 'https://pixelfed.tokyo/api/portfolio/42/feed') return Response.json(portfolioFeed);
-      return new Response('not found', { status: 404 });
-    });
-    const photos = await fetchPixelfedPortfolio('https://pixelfed.tokyo/i/portfolio/Laplusdestiny', fetcher as typeof fetch);
-    expect(photos.map((p) => p.src)).toEqual(['https://cdn.example/1.jpg', 'https://pixelfed.tokyo/storage/2a.jpg']);
-  });
-
-  it('取得に失敗しても例外を投げず空にする', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const fetcher = vi.fn().mockResolvedValue(new Response('error', { status: 500 }));
-    await expect(fetchPixelfedPortfolio('https://pixelfed.tokyo/i/portfolio/x', fetcher)).resolves.toEqual([]);
-    warn.mockRestore();
-  });
-});
-
-describe('loadGallery', () => {
-  it('source で取得元を切り替える', async () => {
-    const manual = [{ url: 'https://img.example/a.jpg', alt: '滝' }];
-    await expect(loadGallery({ source: 'manual', manual })).resolves.toEqual({
-      photos: [{ src: 'https://img.example/a.jpg', alt: '滝', caption: '滝', link: undefined }],
-    });
-
-    const fetcher = vi.fn(async (input: string | URL | Request) =>
-      String(input).includes('lookup') ? Response.json({ id: '1' }) : Response.json(portfolioFeed),
-    );
-    const gallery = await loadGallery(
-      { source: 'pixelfed', pixelfed: { portfolio: 'https://pixelfed.tokyo/i/portfolio/user' }, manual },
-      fetcher as typeof fetch,
-    );
-    expect(gallery.photos).toHaveLength(2);
-    expect(gallery.origin).toEqual({ name: 'Pixelfed（pixelfed.tokyo）', url: 'https://pixelfed.tokyo/i/portfolio/user' });
-  });
-
-  it('設定が足りないときは空', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(loadGallery({ source: 'pixelfed' })).resolves.toEqual({ photos: [] });
-    await expect(loadGallery({ source: 'unknown' })).resolves.toEqual({ photos: [] });
-    warn.mockRestore();
+  it('プロフィール以外の URL や http は受け付けない', () => {
+    expect(pixelfedEmbed('https://pixelfed.tokyo/p/Laplusdestiny/123')).toBeUndefined();
+    expect(pixelfedEmbed('http://pixelfed.tokyo/Laplusdestiny')).toBeUndefined();
+    expect(pixelfedEmbed('not a url')).toBeUndefined();
   });
 });

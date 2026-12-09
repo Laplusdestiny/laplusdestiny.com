@@ -13,7 +13,7 @@ import galleryData from '../data/gallery.json';
 import linksData from '../data/links.json';
 import profile from '../data/profile.json';
 import { loadWorks } from '../lib/works';
-import { loadGallery } from '../lib/gallery';
+import { pixelfedEmbed } from '../lib/pixelfed';
 import { parseGitHubRepoUrl } from '../lib/github';
 import { countByQuarter, fetchPosts } from '../lib/blog';
 import { formatDate } from '../lib/format';
@@ -21,11 +21,13 @@ import { BLOG_FEED_URL, GITHUB_TOKEN, SITE_URL } from '../config';
 
 // ここで取得したデータはビルド時点のもの。定期的に再ビルドして最新にする（README 参照）
 const builtAt = new Date();
-const [works, posts, gallery] = await Promise.all([
+const [works, posts] = await Promise.all([
   loadWorks(worksData.works, { githubToken: GITHUB_TOKEN }),
   fetchPosts(BLOG_FEED_URL),
-  loadGallery(galleryData),
 ]);
+// 写真は Pixelfed の埋め込みで、訪問者のブラウザが表示のたびに読み込む（ビルド不要）
+const photosEmbed = pixelfedEmbed(galleryData.pixelfed.profile);
+if (!photosEmbed) console.warn(`[gallery] Pixelfed のプロフィール URL ではありません: ${galleryData.pixelfed.profile}`);
 const quarters = countByQuarter(posts, builtAt);
 
 // GitHub API の回数制限などで一部のリポジトリしか取れなかったときは、
@@ -50,7 +52,7 @@ const navItems = [
   { label: 'Works', href: '#works' },
   ...(posts.length > 0 ? [{ label: 'Blog', href: '#blog' }] : []),
   { label: 'Skills', href: '#skills' },
-  ...(gallery.photos.length > 0 ? [{ label: 'Photos', href: '#photos' }] : []),
+  ...(photosEmbed ? [{ label: 'Photos', href: '#photos' }] : []),
   { label: 'Links', href: '#links' },
 ];
 
@@ -72,7 +74,7 @@ const personJsonLd = {
     <Works works={works} />
     {posts.length > 0 && <Blog posts={posts} quarters={quarters} />}
     <Skills />
-    <Gallery gallery={gallery} />
+    {photosEmbed && <Gallery embed={photosEmbed} />}
     <Links />
   </main>
   <Footer builtAt={builtAt} />

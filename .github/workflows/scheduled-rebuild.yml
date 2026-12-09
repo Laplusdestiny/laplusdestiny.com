@@ -1,4 +1,4 @@
-# ブログの新着記事や GitHub・Pixelfed の更新をサイトに反映するため、毎日 1 回 Cloudflare で再ビルドする。
+# ブログの新着記事や GitHub の更新をサイトに反映するため、毎日 1 回 Cloudflare で再ビルドする。
 # 事前に Cloudflare で Deploy Hook を作り、その URL をリポジトリの Secret
 # CLOUDFLARE_DEPLOY_HOOK_URL に登録しておく（手順は README を参照）。
 name: Scheduled rebuild

@@ -104,12 +104,3 @@
   font-size: 0.75rem;
   line-height: 1.4;
 }
-
-/* ===== 写真の拡大表示（<dialog>） ===== */
-.lightbox::backdrop {
-  background: rgb(10 10 9 / 0.9);
-}
-
-html:has(.lightbox[open]) {
-  overflow: hidden;
-}

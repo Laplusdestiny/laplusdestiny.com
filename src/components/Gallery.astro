@@ -1,120 +1,61 @@
 ---
 import ArrowRightIcon from '~icons/lucide/arrow-right';
-import CloseIcon from '~icons/lucide/x';
 import SectionHeading from './SectionHeading.astro';
-import type { Gallery } from '../lib/gallery';
-import { mapSequential, optimizeRemoteImage } from '../lib/image';
-import { formatDate } from '../lib/format';
+import type { PixelfedEmbed } from '../lib/pixelfed';
 
 interface Props {
-  gallery: Gallery;
+  embed: PixelfedEmbed;
 }
 
-const { gallery } = Astro.props;
-
-const photos = (
-  await mapSequential(gallery.photos, async (photo, index) => {
-    // 一覧用の小さい画像と、拡大表示用の画像をビルド時に作る（元の写真より大きくはしない）
-    const thumb = await optimizeRemoteImage(photo.src, { widths: [400, 800] });
-    const full = await optimizeRemoteImage(photo.src, {});
-    return thumb && full ? { ...photo, number: index + 1, thumb, full } : undefined;
-  })
-).filter((photo) => photo !== undefined);
+const { embed } = Astro.props;
 ---
 
-{
-  photos.length > 0 && (
-    <section id="photos" aria-labelledby="photos-title" class="mx-auto max-w-5xl px-5 py-16 sm:px-8 sm:py-20">
-      <SectionHeading id="photos-title" label="Photos" meta={`${photos.length} shots`} title="撮ったもの">
-        {gallery.origin && (
-          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-ink-2">
-            {gallery.origin.name}のポートフォリオに選んだ写真を、ビルド時に読み込んでいます。
-          </p>
-        )}
-      </SectionHeading>
+<section id="photos" aria-labelledby="photos-title" class="mx-auto max-w-5xl px-5 py-16 sm:px-8 sm:py-20">
+  <SectionHeading id="photos-title" label="Photos" meta={`via ${embed.host}`} title="撮ったもの">
+    <p class="mt-3 max-w-2xl text-sm leading-relaxed text-ink-2">
+      Pixelfed（{embed.host}）に投稿した最新の写真です。写真を選ぶと Pixelfed の投稿が開きます。
+    </p>
+  </SectionHeading>
 
-      <ul class="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-        {photos.map((photo) => (
-          <li>
-            <figure>
-              <button
-                type="button"
-                class="group block w-full overflow-hidden rounded border border-line bg-card"
-                data-photo-src={photo.full.src}
-                data-photo-alt={photo.alt}
-                data-photo-caption={photo.caption ?? ''}
-                aria-label={`「${photo.caption ?? photo.alt}」を拡大表示`}
-              >
-                <img
-                  src={photo.thumb.src}
-                  srcset={photo.thumb.srcset}
-                  sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
-                  width={photo.thumb.width}
-                  height={photo.thumb.height}
-                  alt={photo.alt}
-                  loading="lazy"
-                  decoding="async"
-                  class="aspect-square w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
-                />
-              </button>
-              <figcaption class="mt-2 text-sm leading-relaxed">
-                {photo.caption && <span class="line-clamp-2 text-ink-2">{photo.caption}</span>}
-                <span class="mt-1 flex items-center gap-2 font-mono text-xs text-ink-3">
-                  <span>fig.{photo.number}</span>
-                  {photo.date &&
-                    (photo.link ? (
-                      <a href={photo.link} class="underline decoration-line underline-offset-4 hover:text-accent hover:decoration-accent">
-                        <time datetime={photo.date.toISOString()}>{formatDate(photo.date)}</time>
-                      </a>
-                    ) : (
-                      <time datetime={photo.date.toISOString()}>{formatDate(photo.date)}</time>
-                    ))}
-                </span>
-              </figcaption>
-            </figure>
-          </li>
-        ))}
-      </ul>
+  <div class="@container max-w-xl overflow-hidden rounded border border-line bg-white">
+    <iframe
+      src={embed.embedUrl}
+      title={`Pixelfed に投稿した最新の写真（@${embed.username}）`}
+      loading="lazy"
+      class="block h-[48rem] w-full border-0 supports-[height:100cqw]:h-[calc(100cqw+12.5rem)]"
+      data-pixelfed-embed
+      data-origin={embed.origin}></iframe>
+  </div>
 
-      {gallery.origin && (
-        <a href={gallery.origin.url} class="link mt-8 inline-flex items-center gap-1 text-sm">
-          {gallery.origin.name}のポートフォリオで見る
-          <ArrowRightIcon class="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
-      )}
-
-      <dialog id="lightbox" class="lightbox m-auto max-h-none max-w-none bg-transparent p-0 text-white" aria-label="写真の拡大表示">
-        <form method="dialog" class="fixed top-4 right-4">
-          <button class="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="閉じる">
-            <CloseIcon class="h-6 w-6" aria-hidden="true" />
-          </button>
-        </form>
-        <figure class="flex flex-col items-center gap-3">
-          <img id="lightbox-image" src="" alt="" class="max-h-[85vh] max-w-[92vw] rounded object-contain" />
-          <figcaption id="lightbox-caption" class="max-w-[92vw] text-center text-sm text-white/80" />
-        </figure>
-      </dialog>
-    </section>
-  )
-}
+  <a href={embed.profileUrl} class="link mt-6 inline-flex items-center gap-1 text-sm">
+    Pixelfed でもっと見る
+    <ArrowRightIcon class="h-3.5 w-3.5" aria-hidden="true" />
+  </a>
+</section>
 
 <script>
-  const dialog = document.getElementById('lightbox') as HTMLDialogElement | null;
-  const image = document.getElementById('lightbox-image') as HTMLImageElement | null;
-  const caption = document.getElementById('lightbox-caption');
+  /*
+   * 埋め込みの高さは CSS で「幅 + 12.5rem」にしてある（3 列 × 3 段の正方形の写真 + プロフィール欄）。
+   * 説明文の折り返しなどで中身がそれより高くなったときは、Pixelfed 公式の embed.js と同じやり取りで広げる:
+   * こちらから { type: 'setHeight', id } を送ると、埋め込み側が少し待ってから高さを返してくる。
+   * （埋め込み側は表示枠より小さい値を返さないので、縮める用途には使えない）
+   */
+  const frame = document.querySelector<HTMLIFrameElement>('iframe[data-pixelfed-embed]');
+  const origin = frame?.dataset.origin;
 
-  document.querySelectorAll<HTMLButtonElement>('[data-photo-src]').forEach((button) => {
-    button.addEventListener('click', () => {
-      if (!dialog || !image) return;
-      image.src = button.dataset.photoSrc ?? '';
-      image.alt = button.dataset.photoAlt ?? '';
-      if (caption) caption.textContent = button.dataset.photoCaption ?? '';
-      dialog.showModal();
+  if (frame && origin) {
+    window.addEventListener('message', (event) => {
+      if (event.origin !== origin || event.source !== frame.contentWindow) return;
+      const data = event.data as { type?: string; height?: unknown } | null;
+      if (data?.type !== 'setHeight' || typeof data.height !== 'number') return;
+      if (data.height > frame.clientHeight && data.height < 4000) frame.style.height = `${Math.ceil(data.height)}px`;
     });
-  });
 
-  // 写真の外側（背景）をクリックしたら閉じる
-  dialog?.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
-  });
+    const requestHeight = () => frame.contentWindow?.postMessage({ type: 'setHeight', id: 0 }, origin);
+    frame.addEventListener('load', () => {
+      requestHeight();
+      // 写真の読み込みで高さが変わることがあるので、もう一度だけ聞く
+      setTimeout(requestHeight, 4000);
+    });
+  }
 </script>

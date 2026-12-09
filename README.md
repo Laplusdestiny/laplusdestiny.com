@@ -21,7 +21,7 @@ pnpm のバージョンは `package.json` の `packageManager` で固定して�
 | 自己紹介 | `src/data/profile.json` |
 | 作品（Works） | `src/data/works.json` |
 | スキル | `src/data/skills.json` |
-| 写真 | `src/data/gallery.json`（取得元の切り替え） |
+| 写真（Pixelfed の埋め込み） | `src/data/gallery.json` |
 | SNS などのリンク | `src/data/links.json`（フッターのアイコンも同じデータ） |
 
 ### 作品を載せる
@@ -41,12 +41,11 @@ pnpm のバージョンは `package.json` の `packageManager` で固定して�
 
 ### 写真を載せる
 
-写真の取得元は `src/data/gallery.json` の `source` で切り替えます。
+写真欄は Pixelfed 公式のプロフィール埋め込み（`https://インスタンス/ユーザー名/embed`）です。表示するたびに訪問者のブラウザが Pixelfed から読み込むので、Pixelfed に投稿すればビルドなしで反映されます。
 
-- `"pixelfed"`（今の設定）: `pixelfed.portfolio` に書いた Pixelfed のポートフォリオ（`https://インスタンス/i/portfolio/ユーザー名`）に選んだ写真を取り込みます。載せる写真は Pixelfed 側のポートフォリオ設定で選び、次のビルドでサイトに反映されます。閲覧注意（センシティブ）の投稿は載せません
-- `"manual"`: `manual` に並べた画像の URL と説明（`alt`）を使います
-
-Pixelfed は他サイトへの iframe 埋め込みを許可していないため、写真はビルド時に取得して WebP に変換し、サイトと一緒に配信しています（元画像のサーバーへ直接リンクはしません）。
+- 表示されるのは、公開範囲が「公開」で閲覧注意（センシティブ）でない写真・アルバム投稿の、新しい順 9 件です（Pixelfed 側の仕様）
+- アカウントやインスタンスを変えるときは、`src/data/gallery.json` の `pixelfed.profile` をプロフィールの URL に書き換えます
+- Pixelfed のポートフォリオ画面（`/i/portfolio/…`）は、Pixelfed 本体が他サイトへの iframe 埋め込みを禁止しているため使えません
 
 ## ビルド時に外部から取得するデータ
 
@@ -54,8 +53,7 @@ Pixelfed は他サイトへの iframe 埋め込みを許可していないため
 | --- | --- | --- |
 | 作品の情報 | GitHub API / 各ページの OGP | その項目を省いて表示 |
 | ブログの記事一覧と投稿数 | `https://blog.laplusdestiny.com/feed.xml` | ブログ欄ごと非表示 |
-| 写真 | Pixelfed のポートフォリオ | 写真欄ごと非表示 |
-| 作品の画像・写真の画像 | 各 URL | その画像を省いて表示 |
+| 作品の画像 | 各ページの OGP | 画像なしで表示 |
 
 環境変数（Cloudflare の **Settings > Build > Variables and secrets** に設定）:
 
@@ -66,7 +64,7 @@ Pixelfed は他サイトへの iframe 埋め込みを許可していないため
 
 ## 定期的な再ビルド
 
-ブログ・GitHub・Pixelfed の更新は、再ビルドしたときに反映されます。`.github/workflows/scheduled-rebuild.yml` が毎日 1 回、Cloudflare の Deploy Hook を呼んで再ビルドします。有効にするには:
+ブログや GitHub の更新は、再ビルドしたときに反映されます（写真は埋め込みなので再ビルド不要）。`.github/workflows/scheduled-rebuild.yml` が毎日 1 回、Cloudflare の Deploy Hook を呼んで再ビルドします。有効にするには:
 
 1. Cloudflare ダッシュボードの **Workers & Pages** でこのサイトを選び、**Settings > Builds > Deploy Hooks** でフックを作成（ブランチは `main`）
 2. 表示された URL を、GitHub リポジトリの **Settings > Secrets and variables > Actions** に `CLOUDFLARE_DEPLOY_HOOK_URL` として登録
