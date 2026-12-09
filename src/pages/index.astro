@@ -9,9 +9,11 @@ import Gallery from '../components/Gallery.astro';
 import Links from '../components/Links.astro';
 import Footer from '../components/Footer.astro';
 import worksData from '../data/works.json';
+import galleryData from '../data/gallery.json';
 import linksData from '../data/links.json';
 import profile from '../data/profile.json';
 import { loadWorks } from '../lib/works';
+import { loadGallery } from '../lib/gallery';
 import { parseGitHubRepoUrl } from '../lib/github';
 import { countByQuarter, fetchPosts } from '../lib/blog';
 import { formatDate } from '../lib/format';
@@ -19,9 +21,10 @@ import { BLOG_FEED_URL, GITHUB_TOKEN, SITE_URL } from '../config';
 
 // ここで取得したデータはビルド時点のもの。定期的に再ビルドして最新にする（README 参照）
 const builtAt = new Date();
-const [works, posts] = await Promise.all([
+const [works, posts, gallery] = await Promise.all([
   loadWorks(worksData.works, { githubToken: GITHUB_TOKEN }),
   fetchPosts(BLOG_FEED_URL),
+  loadGallery(galleryData),
 ]);
 const quarters = countByQuarter(posts, builtAt);
 
@@ -47,7 +50,7 @@ const navItems = [
   { label: 'Works', href: '#works' },
   ...(posts.length > 0 ? [{ label: 'Blog', href: '#blog' }] : []),
   { label: 'Skills', href: '#skills' },
-  { label: 'Photos', href: '#photos' },
+  ...(gallery.photos.length > 0 ? [{ label: 'Photos', href: '#photos' }] : []),
   { label: 'Links', href: '#links' },
 ];
 
@@ -69,7 +72,7 @@ const personJsonLd = {
     <Works works={works} />
     {posts.length > 0 && <Blog posts={posts} quarters={quarters} />}
     <Skills />
-    <Gallery />
+    <Gallery gallery={gallery} />
     <Links />
   </main>
   <Footer builtAt={builtAt} />

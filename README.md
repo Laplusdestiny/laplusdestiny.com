@@ -21,7 +21,7 @@ pnpm のバージョンは `package.json` の `packageManager` で固定して�
 | 自己紹介 | `src/data/profile.json` |
 | 作品（Works） | `src/data/works.json` |
 | スキル | `src/data/skills.json` |
-| 写真 | `src/data/gallery.json` |
+| 写真 | `src/data/gallery.json`（取得元の切り替え） |
 | SNS などのリンク | `src/data/links.json`（フッターのアイコンも同じデータ） |
 
 ### 作品を載せる
@@ -41,7 +41,12 @@ pnpm のバージョンは `package.json` の `packageManager` で固定して�
 
 ### 写真を載せる
 
-`src/data/gallery.json` に画像の URL と説明（`alt`）を追加します。画像はビルド時に取得して WebP に変換し、サイトと一緒に配信します（元画像のサーバーへ直接リンクはしません）。
+写真の取得元は `src/data/gallery.json` の `source` で切り替えます。
+
+- `"pixelfed"`（今の設定）: `pixelfed.portfolio` に書いた Pixelfed のポートフォリオ（`https://インスタンス/i/portfolio/ユーザー名`）に選んだ写真を取り込みます。載せる写真は Pixelfed 側のポートフォリオ設定で選び、次のビルドでサイトに反映されます。閲覧注意（センシティブ）の投稿は載せません
+- `"manual"`: `manual` に並べた画像の URL と説明（`alt`）を使います
+
+Pixelfed は他サイトへの iframe 埋め込みを許可していないため、写真はビルド時に取得して WebP に変換し、サイトと一緒に配信しています（元画像のサーバーへ直接リンクはしません）。
 
 ## ビルド時に外部から取得するデータ
 
@@ -49,7 +54,8 @@ pnpm のバージョンは `package.json` の `packageManager` で固定して�
 | --- | --- | --- |
 | 作品の情報 | GitHub API / 各ページの OGP | その項目を省いて表示 |
 | ブログの記事一覧と投稿数 | `https://blog.laplusdestiny.com/feed.xml` | ブログ欄ごと非表示 |
-| 作品の画像・写真 | 各 URL | 画像なしで表示 |
+| 写真 | Pixelfed のポートフォリオ | 写真欄ごと非表示 |
+| 作品の画像・写真の画像 | 各 URL | その画像を省いて表示 |
 
 環境変数（Cloudflare の **Settings > Build > Variables and secrets** に設定）:
 
@@ -60,7 +66,7 @@ pnpm のバージョンは `package.json` の `packageManager` で固定して�
 
 ## 定期的な再ビルド
 
-ブログや GitHub の更新は、再ビルドしたときに反映されます。`.github/workflows/scheduled-rebuild.yml` が毎日 1 回、Cloudflare の Deploy Hook を呼んで再ビルドします。有効にするには:
+ブログ・GitHub・Pixelfed の更新は、再ビルドしたときに反映されます。`.github/workflows/scheduled-rebuild.yml` が毎日 1 回、Cloudflare の Deploy Hook を呼んで再ビルドします。有効にするには:
 
 1. Cloudflare ダッシュボードの **Workers & Pages** でこのサイトを選び、**Settings > Builds > Deploy Hooks** でフックを作成（ブランチは `main`）
 2. 表示された URL を、GitHub リポジトリの **Settings > Secrets and variables > Actions** に `CLOUDFLARE_DEPLOY_HOOK_URL` として登録
