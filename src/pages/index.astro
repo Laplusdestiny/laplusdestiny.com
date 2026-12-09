@@ -1,22 +1,81 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
-import Hero from '../components/Hero.astro';
-import Profile from '../components/Profile.astro';
+import Hero, { type Stat } from '../components/Hero.astro';
+import Works from '../components/Works.astro';
+import Blog from '../components/Blog.astro';
 import Skills from '../components/Skills.astro';
 import Gallery from '../components/Gallery.astro';
 import Links from '../components/Links.astro';
 import Footer from '../components/Footer.astro';
+import worksData from '../data/works.json';
+import galleryData from '../data/gallery.json';
+import linksData from '../data/links.json';
+import profile from '../data/profile.json';
+import { loadWorks } from '../lib/works';
+import { pixelfedEmbed } from '../lib/pixelfed';
+import { parseGitHubRepoUrl } from '../lib/github';
+import { countByQuarter, fetchPosts } from '../lib/blog';
+import { formatDate } from '../lib/format';
+import { BLOG_FEED_URL, GITHUB_TOKEN, SITE_URL } from '../config';
+
+// ここで取得したデータはビルド時点のもの。定期的に再ビルドして最新にする（README 参照）
+const builtAt = new Date();
+const [works, posts] = await Promise.all([
+  loadWorks(worksData.works, { githubToken: GITHUB_TOKEN }),
+  fetchPosts(BLOG_FEED_URL),
+]);
+// 写真は Pixelfed の埋め込みで、訪問者のブラウザが表示のたびに読み込む（ビルド不要）
+const photosEmbed = pixelfedEmbed(galleryData.pixelfed.profile);
+if (!photosEmbed) console.warn(`[gallery] Pixelfed のプロフィール URL ではありません: ${galleryData.pixelfed.profile}`);
+const quarters = countByQuarter(posts, builtAt);
+
+// GitHub API の回数制限などで一部のリポジトリしか取れなかったときは、
+// 正しくない日付を見せないよう「最後のコード更新」を出さない
+const repoDataComplete = works.every((work) => !parseGitHubRepoUrl(work.url) || work.repo);
+if (!repoDataComplete) console.warn('[github] 一部のリポジトリ情報を取得できなかったため、最後のコード更新日を表示しません');
+const lastPush = repoDataComplete
+  ? works
+      .map((work) => work.repo?.pushedAt)
+      .filter((date): date is string => Boolean(date))
+      .sort()
+      .at(-1)
+  : undefined;
+
+const stats: Stat[] = [
+  { label: '公開している作品', value: String(works.length), note: 'GitHub' },
+  ...(posts.length > 0 ? [{ label: 'ブログ記事', value: String(posts.length), note: `最新 ${formatDate(posts[0].date)}` }] : []),
+  ...(lastPush ? [{ label: '最後のコード更新', value: formatDate(new Date(lastPush)), note: 'GitHub への push' }] : []),
+];
+
+const navItems = [
+  { label: 'Works', href: '#works' },
+  ...(posts.length > 0 ? [{ label: 'Blog', href: '#blog' }] : []),
+  { label: 'Skills', href: '#skills' },
+  ...(photosEmbed ? [{ label: 'Photos', href: '#photos' }] : []),
+  { label: 'Links', href: '#links' },
+];
+
+const personJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: profile.name,
+  url: SITE_URL,
+  jobTitle: profile.roles.join(' / '),
+  sameAs: linksData.links.map((link) => link.url),
+};
 ---
 
 <Layout>
-  <Header />
-  <main>
-    <Hero />
-    <Profile />
+  <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(personJsonLd)} />
+  <Header items={navItems} />
+  <main id="main">
+    <Hero stats={stats} />
+    <Works works={works} />
+    {posts.length > 0 && <Blog posts={posts} quarters={quarters} />}
     <Skills />
-    <Gallery />
+    {photosEmbed && <Gallery embed={photosEmbed} />}
     <Links />
   </main>
-  <Footer />
+  <Footer builtAt={builtAt} />
 </Layout>
