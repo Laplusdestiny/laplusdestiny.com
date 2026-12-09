@@ -15,8 +15,6 @@ export interface RepoInfo {
   pushedAt?: string;
   homepage?: string;
   archived: boolean;
-  /** 言語ごとのバイト数 */
-  languages: Record<string, number>;
 }
 
 export interface GitHubOptions {
@@ -84,10 +82,7 @@ interface RepoResponse {
 
 export async function fetchRepo(owner: string, repo: string, options: GitHubOptions = {}): Promise<RepoInfo | undefined> {
   const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-  const [info, languages] = await Promise.all([
-    getJson<RepoResponse>(base, options),
-    getJson<Record<string, number>>(`${base}/languages`, options),
-  ]);
+  const info = await getJson<RepoResponse>(base, options);
   if (!info) return undefined;
   return {
     owner: info.owner.login,
@@ -98,6 +93,5 @@ export async function fetchRepo(owner: string, repo: string, options: GitHubOpti
     pushedAt: info.pushed_at ?? undefined,
     homepage: normalizeHomepage(info.homepage),
     archived: info.archived,
-    languages: languages ?? {},
   };
 }

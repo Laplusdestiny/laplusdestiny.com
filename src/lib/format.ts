@@ -18,25 +18,6 @@ export function quarterOf(date: Date): { year: number; quarter: number } {
   return { year, quarter: Math.floor((month - 1) / 3) + 1 };
 }
 
-/** 1,234 / 12.3 KB のようにバイト数を読みやすくする */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ['KB', 'MB', 'GB'];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toLocaleString('ja-JP', { maximumFractionDigits: value < 10 ? 1 : 0 })} ${units[unit]}`;
-}
-
-/** 0.623 → 62% （1% 未満は「<1%」） */
-export function formatShare(share: number): string {
-  if (share > 0 && share < 0.01) return '<1%';
-  return `${Math.round(share * 100)}%`;
-}
-
 /**
  * 0 から max までを覆う、きりのいい目盛りを返す（棒グラフの縦軸用）。
  * 例: max=3 → [0,1,2,3], max=7 → [0,2,4,6,8]

@@ -11,7 +11,7 @@ import Footer from '../components/Footer.astro';
 import worksData from '../data/works.json';
 import linksData from '../data/links.json';
 import profile from '../data/profile.json';
-import { aggregateLanguages, loadWorks } from '../lib/works';
+import { loadWorks } from '../lib/works';
 import { parseGitHubRepoUrl } from '../lib/github';
 import { countByQuarter, fetchPosts } from '../lib/blog';
 import { formatDate } from '../lib/format';
@@ -26,13 +26,9 @@ const [works, posts] = await Promise.all([
 const quarters = countByQuarter(posts, builtAt);
 
 // GitHub API の回数制限などで一部のリポジトリしか取れなかったときは、
-// 偏った集計を見せないよう、言語グラフと関連する数値を出さない
+// 正しくない日付を見せないよう「最後のコード更新」を出さない
 const repoDataComplete = works.every((work) => !parseGitHubRepoUrl(work.url) || work.repo);
-if (!repoDataComplete) console.warn('[github] 一部のリポジトリ情報を取得できなかったため、言語の集計を表示しません');
-const languages = repoDataComplete ? aggregateLanguages(works) : [];
-const languageCount = repoDataComplete
-  ? new Set(works.flatMap((work) => Object.keys(work.repo?.languages ?? {}))).size
-  : 0;
+if (!repoDataComplete) console.warn('[github] 一部のリポジトリ情報を取得できなかったため、最後のコード更新日を表示しません');
 const lastPush = repoDataComplete
   ? works
       .map((work) => work.repo?.pushedAt)
@@ -44,7 +40,6 @@ const lastPush = repoDataComplete
 const stats: Stat[] = [
   { label: '公開している作品', value: String(works.length), note: 'GitHub' },
   ...(posts.length > 0 ? [{ label: 'ブログ記事', value: String(posts.length), note: `最新 ${formatDate(posts[0].date)}` }] : []),
-  ...(languageCount > 0 ? [{ label: '作品で使った言語', value: String(languageCount), note: `最多 ${languages[0].name}` }] : []),
   ...(lastPush ? [{ label: '最後のコード更新', value: formatDate(new Date(lastPush)), note: 'GitHub への push' }] : []),
 ];
 
@@ -71,7 +66,7 @@ const personJsonLd = {
   <Header items={navItems} />
   <main id="main">
     <Hero stats={stats} />
-    <Works works={works} languages={languages} />
+    <Works works={works} />
     {posts.length > 0 && <Blog posts={posts} quarters={quarters} />}
     <Skills />
     <Gallery />

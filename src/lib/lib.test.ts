@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { decodeEntities, fetchOgp, parseOgp, resolveHttpUrl } from './ogp';
 import { normalizeHomepage, parseGitHubRepoUrl } from './github';
-import { aggregateLanguages, loadWork, type Work } from './works';
+import { loadWork } from './works';
 import { countByQuarter, fetchPosts, parseFeed, type Post } from './blog';
-import { displayUrl, formatBytes, formatDate, formatShare, niceTicks, quarterOf } from './format';
+import { displayUrl, formatDate, niceTicks, quarterOf } from './format';
 
 describe('decodeEntities', () => {
   it('名前付き・数値の文字参照を戻す', () => {
@@ -100,14 +100,15 @@ describe('loadWork', () => {
           stargazers_count: 2, pushed_at: '2026-11-01T00:00:00Z', homepage: '', archived: false,
         });
       }
-      if (url === 'https://api.github.com/repos/o/r/languages') return Response.json({ Python: 100 });
       return new Response('<head><meta property="og:title" content="GitHub - o/r: 長い"><meta property="og:image" content="https://img.example/r.png"></head>', {
         headers: { 'content-type': 'text/html; charset=utf-8' },
       });
     });
     const work = await loadWork({ url: 'https://github.com/o/r' }, { fetcher: fetcher as typeof fetch });
     expect(work).toMatchObject({ title: 'r', description: 'API の説明', image: 'https://img.example/r.png' });
-    expect(work.repo).toMatchObject({ language: 'Python', stars: 2, homepage: undefined, languages: { Python: 100 } });
+    expect(work.repo).toMatchObject({ language: 'Python', stars: 2, homepage: undefined });
+    // 言語別のバイト数（/languages）はもう取得しない
+    expect(fetcher.mock.calls.map(([input]) => String(input))).not.toContain('https://api.github.com/repos/o/r/languages');
   });
 
   it('works.json の値は取得した値より優先する', async () => {
@@ -116,28 +117,6 @@ describe('loadWork', () => {
     const work = await loadWork({ url: 'https://example.com', title: '手書き', description: '説明' }, { fetcher });
     expect(work).toEqual({ url: 'https://example.com', title: '手書き', description: '説明', image: undefined, repo: undefined });
     warn.mockRestore();
-  });
-});
-
-describe('aggregateLanguages', () => {
-  const work = (languages: Record<string, number>): Work => ({
-    url: 'x', title: 'x',
-    repo: { owner: 'o', name: 'n', stars: 0, archived: false, languages },
-  });
-
-  it('言語ごとに合計して多い順に並べる', () => {
-    const rows = aggregateLanguages([work({ Python: 300, CSS: 100 }), work({ Python: 100, TypeScript: 500 })]);
-    expect(rows.map((r) => [r.name, r.bytes])).toEqual([['TypeScript', 500], ['Python', 400], ['CSS', 100]]);
-    expect(rows.reduce((a, r) => a + r.share, 0)).toBeCloseTo(1);
-  });
-
-  it('上限を超えた分は「その他」にまとめる', () => {
-    const rows = aggregateLanguages([work({ A: 50, B: 40, C: 30, D: 20, E: 10 })], 3);
-    expect(rows.map((r) => [r.name, r.bytes])).toEqual([['A', 50], ['B', 40], ['その他', 60]]);
-  });
-
-  it('言語情報がなければ空', () => {
-    expect(aggregateLanguages([{ url: 'x', title: 'x' }])).toEqual([]);
   });
 });
 
@@ -211,13 +190,6 @@ describe('format', () => {
     expect(quarterOf(d)).toEqual({ year: 2026, quarter: 1 });
   });
 
-  it('バイト数と割合', () => {
-    expect(formatBytes(512)).toBe('512 B');
-    expect(formatBytes(1536)).toBe('1.5 KB');
-    expect(formatBytes(5 * 1024 * 1024)).toBe('5 MB');
-    expect(formatShare(0.623)).toBe('62%');
-    expect(formatShare(0.004)).toBe('<1%');
-  });
 
   it('URL を短く表示する', () => {
     expect(displayUrl('https://www.example.com/app/')).toBe('example.com/app');

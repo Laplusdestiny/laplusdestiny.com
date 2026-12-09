@@ -47,35 +47,3 @@ export async function loadWork(entry: WorkEntry, options: LoadWorksOptions = {})
 export function loadWorks(entries: WorkEntry[], options: LoadWorksOptions = {}): Promise<Work[]> {
   return Promise.all(entries.map((entry) => loadWork(entry, options)));
 }
-
-export interface LanguageShare {
-  name: string;
-  bytes: number;
-  /** 0〜1 */
-  share: number;
-}
-
-/**
- * 掲載リポジトリの言語別バイト数を合計し、多い順に並べる。
- * maxItems を超えた分は「その他」にまとめる。
- */
-export function aggregateLanguages(works: Work[], maxItems = 6): LanguageShare[] {
-  const totals = new Map<string, number>();
-  for (const work of works) {
-    for (const [name, bytes] of Object.entries(work.repo?.languages ?? {})) {
-      totals.set(name, (totals.get(name) ?? 0) + bytes);
-    }
-  }
-  const sum = [...totals.values()].reduce((a, b) => a + b, 0);
-  if (sum === 0) return [];
-
-  const sorted = [...totals.entries()]
-    .map(([name, bytes]) => ({ name, bytes }))
-    .sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));
-
-  const head = sorted.length > maxItems ? sorted.slice(0, maxItems - 1) : sorted;
-  const tail = sorted.slice(head.length);
-  const rows = tail.length > 0 ? [...head, { name: 'その他', bytes: tail.reduce((a, b) => a + b.bytes, 0) }] : head;
-
-  return rows.map((row) => ({ ...row, share: row.bytes / sum }));
-}

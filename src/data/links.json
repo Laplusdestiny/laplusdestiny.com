@@ -34,13 +34,6 @@
       "handle": "@laplusdestiny.com",
       "description": "Blueskyもやっています",
       "icon": "bluesky"
-    },
-    {
-      "name": "Kaggle",
-      "url": "https://kaggle.com/laplusdestiny",
-      "handle": "laplusdestiny",
-      "description": "データサイエンスコンペティション",
-      "icon": "kaggle"
     }
   ]
 }

@@ -2,17 +2,15 @@
 import ArrowUpRightIcon from '~icons/lucide/arrow-up-right';
 import StarIcon from '~icons/lucide/star';
 import SectionHeading from './SectionHeading.astro';
-import LanguageChart from './LanguageChart.astro';
-import type { LanguageShare, Work } from '../lib/works';
+import type { Work } from '../lib/works';
 import { mapSequential, optimizeRemoteImage } from '../lib/image';
 import { displayUrl, formatDate } from '../lib/format';
 
 interface Props {
   works: Work[];
-  languages: LanguageShare[];
 }
 
-const { works, languages } = Astro.props;
+const { works } = Astro.props;
 
 const cards = await mapSequential(works, async (work) => ({
   ...work,
@@ -104,12 +102,4 @@ const cards = await mapSequential(works, async (work) => ({
       ))
     }
   </ul>
-
-  {
-    languages.length > 0 && (
-      <div class="mt-14 max-w-xl">
-        <LanguageChart rows={languages} />
-      </div>
-    )
-  }
 </section>
